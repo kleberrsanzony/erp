@@ -1,0 +1,249 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// Authentication & Users
+// ==========================================
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+enum Role {
+  USER
+  ADMIN
+  MANAGER
+}
+
+// ==========================================
+// Customers & Suppliers
+// ==========================================
+
+model Customer {
+  id          String   @id @default(uuid())
+  name        String
+  email       String?
+  phone       String?
+  address     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  salesOrders SalesOrder[]
+  invoices    Invoice[]
+}
+
+model Supplier {
+  id             String   @id @default(uuid())
+  name           String
+  contactEmail   String?
+  contactPhone   String?
+  address        String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  purchaseOrders PurchaseOrder[]
+}
+
+// ==========================================
+// Inventory & Products
+// ==========================================
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  products    Product[]
+}
+
+model Product {
+  id             String   @id @default(uuid())
+  sku            String   @unique
+  name           String
+  description    String?
+  price          Float
+  cost           Float?
+  categoryId     String?
+  category       Category? @relation(fields: [categoryId], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  stockLevels    StockLevel[]
+  stockMovements StockMovement[]
+  salesItems     SalesOrderItem[]
+  purchaseItems  PurchaseOrderItem[]
+}
+
+model Warehouse {
+  id             String   @id @default(uuid())
+  name           String
+  location       String?
+  stockLevels    StockLevel[]
+  stockMovements StockMovement[]
+}
+
+model StockLevel {
+  id          String   @id @default(uuid())
+  productId   String
+  warehouseId String
+  quantity    Int      @default(0)
+  product     Product  @relation(fields: [productId], references: [id])
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  
+  @@unique([productId, warehouseId])
+}
+
+model StockMovement {
+  id          String   @id @default(uuid())
+  productId   String
+  warehouseId String
+  quantity    Int
+  type        MovementType
+  reference   String?  // Could be an order ID or adjustment rationale
+  createdAt   DateTime @default(now())
+  product     Product  @relation(fields: [productId], references: [id])
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+}
+
+enum MovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+// ==========================================
+// Sales
+// ==========================================
+
+model SalesOrder {
+  id          String   @id @default(uuid())
+  customerId  String
+  status      OrderStatus @default(DRAFT)
+  totalAmount Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  customer    Customer @relation(fields: [customerId], references: [id])
+  items       SalesOrderItem[]
+  invoices    Invoice[]
+}
+
+model SalesOrderItem {
+  id           String   @id @default(uuid())
+  salesOrderId String
+  productId    String
+  quantity     Int
+  unitPrice    Float
+  total        Float
+  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id])
+  product      Product    @relation(fields: [productId], references: [id])
+}
+
+// ==========================================
+// Purchasing
+// ==========================================
+
+model PurchaseOrder {
+  id          String   @id @default(uuid())
+  supplierId  String
+  status      OrderStatus @default(DRAFT)
+  totalAmount Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  supplier    Supplier @relation(fields: [supplierId], references: [id])
+  items       PurchaseOrderItem[]
+}
+
+model PurchaseOrderItem {
+  id              String   @id @default(uuid())
+  purchaseOrderId String
+  productId       String
+  quantity        Int
+  unitPrice       Float
+  total           Float
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id])
+  product         Product       @relation(fields: [productId], references: [id])
+}
+
+enum OrderStatus {
+  DRAFT
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+// ==========================================
+// Accounting
+// ==========================================
+
+model Invoice {
+  id           String   @id @default(uuid())
+  salesOrderId String?
+  customerId   String
+  amount       Float
+  status       InvoiceStatus @default(UNPAID)
+  dueDate      DateTime?
+  issuedAt     DateTime @default(now())
+  salesOrder   SalesOrder? @relation(fields: [salesOrderId], references: [id])
+  customer     Customer    @relation(fields: [customerId], references: [id])
+  payments     Payment[]
+}
+
+enum InvoiceStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  CANCELLED
+}
+
+model Payment {
+  id          String   @id @default(uuid())
+  invoiceId   String
+  amount      Float
+  paymentDate DateTime @default(now())
+  method      String?
+  invoice     Invoice  @relation(fields: [invoiceId], references: [id])
+}
+
+model Account {
+  id      String   @id @default(uuid())
+  name    String
+  type    AccountType
+  balance Float    @default(0)
+  entries JournalEntryLine[]
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+model JournalEntry {
+  id          String   @id @default(uuid())
+  description String
+  date        DateTime @default(now())
+  lines       JournalEntryLine[]
+}
+
+model JournalEntryLine {
+  id             String   @id @default(uuid())
+  journalEntryId String
+  accountId      String
+  debit          Float    @default(0)
+  credit         Float    @default(0)
+  journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id])
+  account        Account      @relation(fields: [accountId], references: [id])
+}
