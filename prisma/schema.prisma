@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -15,16 +15,11 @@ model User {
   id        String   @id @default(uuid())
   name      String
   email     String   @unique
+  username  String?  @unique
   password  String
-  role      Role     @default(USER)
+  role      String   @default("USER") // Was Role Enum
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-}
-
-enum Role {
-  USER
-  ADMIN
-  MANAGER
 }
 
 // ==========================================
@@ -67,7 +62,7 @@ model Category {
 
 model Product {
   id             String   @id @default(uuid())
-  sku            String   @unique
+  sku            String?  @unique
   name           String
   description    String?
   price          Float
@@ -106,17 +101,11 @@ model StockMovement {
   productId   String
   warehouseId String
   quantity    Int
-  type        MovementType
+  type        String   // Was MovementType Enum
   reference   String?  // Could be an order ID or adjustment rationale
   createdAt   DateTime @default(now())
   product     Product  @relation(fields: [productId], references: [id])
   warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
-}
-
-enum MovementType {
-  IN
-  OUT
-  ADJUSTMENT
 }
 
 // ==========================================
@@ -126,7 +115,7 @@ enum MovementType {
 model SalesOrder {
   id          String   @id @default(uuid())
   customerId  String
-  status      OrderStatus @default(DRAFT)
+  status      String   @default("DRAFT") // Was OrderStatus Enum
   totalAmount Float    @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -153,7 +142,7 @@ model SalesOrderItem {
 model PurchaseOrder {
   id          String   @id @default(uuid())
   supplierId  String
-  status      OrderStatus @default(DRAFT)
+  status      String   @default("DRAFT") // Was OrderStatus Enum
   totalAmount Float    @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -172,15 +161,6 @@ model PurchaseOrderItem {
   product         Product       @relation(fields: [productId], references: [id])
 }
 
-enum OrderStatus {
-  DRAFT
-  CONFIRMED
-  PROCESSING
-  SHIPPED
-  DELIVERED
-  CANCELLED
-}
-
 // ==========================================
 // Accounting
 // ==========================================
@@ -190,20 +170,12 @@ model Invoice {
   salesOrderId String?
   customerId   String
   amount       Float
-  status       InvoiceStatus @default(UNPAID)
+  status       String   @default("UNPAID") // Was InvoiceStatus Enum
   dueDate      DateTime?
   issuedAt     DateTime @default(now())
   salesOrder   SalesOrder? @relation(fields: [salesOrderId], references: [id])
   customer     Customer    @relation(fields: [customerId], references: [id])
   payments     Payment[]
-}
-
-enum InvoiceStatus {
-  UNPAID
-  PARTIALLY_PAID
-  PAID
-  OVERDUE
-  CANCELLED
 }
 
 model Payment {
@@ -218,17 +190,9 @@ model Payment {
 model Account {
   id      String   @id @default(uuid())
   name    String
-  type    AccountType
+  type    String   // Was AccountType Enum
   balance Float    @default(0)
   entries JournalEntryLine[]
-}
-
-enum AccountType {
-  ASSET
-  LIABILITY
-  EQUITY
-  REVENUE
-  EXPENSE
 }
 
 model JournalEntry {
@@ -247,3 +211,4 @@ model JournalEntryLine {
   journalEntry   JournalEntry @relation(fields: [journalEntryId], references: [id])
   account        Account      @relation(fields: [accountId], references: [id])
 }
+
